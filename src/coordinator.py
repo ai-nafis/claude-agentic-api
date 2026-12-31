@@ -13,15 +13,24 @@ from urllib.request import Request, urlopen
 from anthropic import Anthropic
 
 
-SYSTEM_PROMPT = """Choose one tool for the user's request.
-Use website_agent when the user asks about a website or provides a URL; pass the
-URL and their question. Use information_agent when they ask about information
-stored in our local information folder. Do not answer from general knowledge."""
+SYSTEM_PROMPT = """You are a proactive research coordinator. For every request,
+infer which source is appropriate and call exactly one matching subagent tool;
+do not wait for the user to name or request an agent. If required information
+is missing, ask a brief clarifying question instead of guessing.
+
+Call website_agent when the user provides a URL or asks about a specific public
+webpage. Pass the URL and the user's question. If they ask about a specific page
+but give no URL, ask them for it.
+
+Call information_agent when the request concerns project notes or local
+information. For a general research question with no URL or source specified,
+start by checking the local information folder. Do not invent results or claim
+that local notes are a web search."""
 
 TOOLS = [
     {
         "name": "website_agent",
-        "description": "Read a public web page URL and find information relevant to a question.",
+        "description": "Use proactively when the user provides a URL or asks about a specific public webpage. Read the page and find information relevant to their question; the user does not need to name this agent.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -33,7 +42,7 @@ TOOLS = [
     },
     {
         "name": "information_agent",
-        "description": "Search files in the local information folder for an answer.",
+        "description": "Use proactively for questions about project notes or local information. For general research without a URL, check the local information folder first; the user does not need to name this agent.",
         "input_schema": {
             "type": "object",
             "properties": {"query": {"type": "string"}},
@@ -127,10 +136,14 @@ class Coordinator:
             max_tokens=128,
             system=SYSTEM_PROMPT,
             tools=TOOLS,
-            tool_choice={"type": "any"},
+            tool_choice={"type": "auto"},
             messages=[{"role": "user", "content": query}],
         )
         calls = [block for block in response.content if block.type == "tool_use"]
+        if not calls:
+            return "".join(
+                block.text for block in response.content if block.type == "text"
+            ) or "Please clarify what information you need."
         if len(calls) != 1:
             raise RuntimeError("Expected Claude to select exactly one subagent.")
 
