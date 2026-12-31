@@ -1,33 +1,36 @@
-# claude-agentic-api
+# Website and local-information agents
 
-Python example of a Claude API client with two model-selectable tools:
+This project demonstrates two ways to coordinate the same two tasks:
 
-- `calculator` accepts an arithmetic `expression` and returns its result.
-- `web_search` accepts a `query` and returns mock search results.
+- A **Website Agent** reads a user-provided public webpage.
+- An **Information Agent** searches Markdown and text files in `information/`.
 
-Each tool is registered in `src/client.py` with a name, description, and
-JSON Schema `input_schema`. `ClaudeAgenticClient.run()` sends the schemas to
-Claude, executes requested tools, and returns their results for Claude to use.
+The Python coordinator and Claude Code agents are independent implementations.
+Use either one; they do not call or configure each other. Both use Claude to
+proactively choose the appropriate source based on the user's request.
 
-## Run the Python example
+## Setup
 
-Create a project virtual environment and install the dependencies. This avoids
-using an older or conflicting Anthropic/HTTP transport installation from a
-global Anaconda environment:
+Create a project virtual environment and install the Anthropic SDK. This avoids
+conflicts with globally installed Python packages:
 
 ```sh
 python3 -m venv .venv
+source .venv/bin/activate
 .venv/bin/python -m pip install -r requirements.txt
 export ANTHROPIC_API_KEY="your-api-key"
-.venv/bin/python src/client.py
 ```
 
-In VS Code, select `.venv` as the Python interpreter before running the file.
-The client defaults to `claude-sonnet-5-6`; set `CLAUDE_MODEL` to use another
-model available to your API account. The web search handler is a stub and does
-not make network requests.
+In VS Code, select `.venv` as the Python interpreter before running the Python
+coordinator.
 
-## Coordinator and subagents (hub-and-spoke example)
+Always run the Python coordinator with `.venv/bin/python` (or activate `.venv`
+first). Do not use the global Anaconda `python`: its HTTP transport packages
+may be incompatible and can produce `Decompressor.decompress()` errors when
+Claude's API response is read. The `.venv` install uses the versions declared
+in `requirements.txt`.
+
+## Python coordinator
 
 Run the simple coordinator from the project root:
 
@@ -39,12 +42,25 @@ Enter a request when prompted. Claude chooses between two tools: the Website
 Agent fetches a supplied public URL, and the Information Agent searches `.md`
 and `.txt` notes in `information/`. Add your own notes to that folder; an
 example renewable-energy note is included. The website agent reads one page—it
-is not a general search engine. This example needs `ANTHROPIC_API_KEY`. See
-`src/coordinator.py` for the implementation. The Markdown role definitions are:
+is not a general search engine. This Python implementation needs
+`ANTHROPIC_API_KEY`; its behavior is defined in `src/coordinator.py`.
 
-- [Coordinator Agent](agents/coordinator.md)
-- [Website Agent](agents/website-agent.md)
-- [Information Folder Agent](agents/information-agent.md)
+## Claude Code coordinator and subagents
 
-The Markdown files describe the agents; their executable behavior is in
-`src/coordinator.py`.
+The `.claude/agents/` folder contains Claude Code agent definitions. To start
+Claude Code with the coordinator as the main agent, run this from the project
+root:
+
+```sh
+claude --agent coordinator
+```
+
+Then ask it to research a URL or search the local information folder. The
+coordinator delegates to one of these subagents:
+
+- [Coordinator](.claude/agents/coordinator.md)
+- [Website Agent](.claude/agents/website-agent.md)
+- [Information Agent](.claude/agents/information-agent.md)
+
+Claude Code reads these Markdown files as agent definitions. They are separate
+from the Python implementation and do not modify or replace it.
